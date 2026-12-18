@@ -1,0 +1,226 @@
+<!-- ===== الجزء 1 : البداية والتصميم ===== -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Abdelrahman AI</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#0f172a;color:#fff;padding:15px}
+.card{background:#1e293b;padding:15px;border-radius:15px;margin-bottom:15px}
+h1{text-align:center;color:#38bdf8}
+h2{margin-top:0}
+input,select{width:100%;padding:12px;margin:6px 0;border:none;border-radius:10px;background:#334155;color:#fff;font-size:16px}
+button{padding:12px;border:none;border-radius:10px;font-weight:bold;cursor:pointer;font-size:15px}
+.main{background:#38bdf8;color:#000;width:100%;margin:5px 0}
+.small{background:#475569;color:#fff;padding:8px 12px;margin:3px}
+.del{background:#ef4444;color:#fff;padding:8px 12px;margin:3px}
+.tabs{display:flex;gap:8px;margin-bottom:15px}
+.tabs button{flex:1;background:#334155;color:#fff}
+.tabs button.active{background:#38bdf8;color:#000}
+.hidden{display:none}
+.client{background:#0f172a;padding:12px;border-radius:10px;margin:8px 0;border:1px solid #334155}
+.top{display:flex;justify-content:space-between;align-items:center}
+.lang{position:fixed;top:10px;left:10px;background:#fff;color:#000;padding:8px 12px;border-radius:20px}
+.stat{background:#0f172a;padding:12px;border-radius:10px;text-align:center;margin:5px 0}
+.big{font-size:22px;font-weight:bold;color:#22c55e}
+#lock{max-width:400px;margin:80px auto;text-align:center}
+#lock input{text-align:center;font-size:22px;letter-spacing:5px}
+</style>
+</head>
+<body>
+
+<button class="lang" onclick="toggleLang()">EN / عربي</button>
+
+<!-- شاشة القفل -->
+<div id="lock" class="card">
+<h1>Abdelrahman AI</h1>
+<p data-t="enterPass">ادخل كلمة السر</p>
+<input type="password" id="passInput" placeholder="******">
+<button class="main" onclick="checkPass()" data-t="enter">دخول</button>
+<p id="passError" style="color:#ef4444"></p>
+</div>
+
+<!-- الموقع كله -->
+<div id="app" class="hidden">
+<h1>Abdelrahman AI</h1>
+
+<div class="tabs">
+<button id="tabClients" class="active" onclick="showTab('clients')" data-t="clientsTab">عملائي</button>
+<button id="tabReport" onclick="showTab('report')" data-t="reportTab">التقارير</button>
+<button id="tabAdd" onclick="showTab('add')" data-t="addTab">إضافة عميل</button>
+</div>
+<!-- ===== الجزء 2 : الأقسام ===== -->
+<!-- قسم إضافة عميل -->
+<div id="add" class="card">
+<h2 data-t="addClientTitle">إضافة عميل جديد</h2>
+<input id="cName" placeholder="اسم العميل">
+<input id="cTotal" type="number" placeholder="المبلغ الكلي $">
+<input id="cPaid" type="number" placeholder="المدفوع $">
+<input id="cPhone" placeholder="رقم الواتساب">
+<button class="main" onclick="addClient()" data-t="addClient">+ أضف العميل</button>
+<p id="addMsg" style="color:#22c55e"></p>
+</div>
+
+<!-- قسم العملاء -->
+<div id="clients" class="card hidden">
+<h2 data-t="myClients">عملائي</h2>
+<input id="searchInput" placeholder="🔍 ابحث باسم العميل..." oninput="renderClients()">
+<button class="main" onclick="addClient()" data-t="addClient">+ أضف العميل</button>
+<button class="main" onclick="exportBackup()" style="background:#22c55e">💾 حفظ نسخة احتياطية</button>
+<button class="main" onclick="document.getElementById('fileInput').click()" style="background:#f59e0b">📂 استرجاع نسخة قديمة</button>
+<input type="file" id="fileInput" style="display:none" onchange="importBackup(event)">
+<div id="clientsList"></div>
+</div>
+
+<!-- قسم التقارير -->
+<div id="report" class="card hidden">
+<h2 data-t="reportTitle">التقارير</h2>
+<div class="stat"><span data-t="totalMoney">إجمالي الفلوس</span><div class="big" id="statTotal">0$</div></div>
+<div class="stat"><span data-t="paidMoney">اللي اتدفع</span><div class="big" id="statPaid" style="color:#38bdf8">0$</div></div>
+<div class="stat"><span data-t="remainMoney">الباقي</span><div class="big" id="statRemain" style="color:#f59e0b">0$</div></div>
+<div class="stat"><span data-t="clientsCount">عدد العملاء</span><div class="big" id="statCount" style="color:#fff">0</div></div>
+<hr>
+<p data-t="goalLabel">هدفك الشهري $</p>
+<input id="goalInput" type="number" placeholder="مثال: 5000" onchange="saveGoal()">
+<div class="stat"><span data-t="goalProgress">نسبة تحقيق الهدف</span><div class="big" id="goalPercent">0%</div></div>
+</div>
+
+</div>
+<!-- ===== الجزء 3 : السكربت - الأساسيات والترجمة ===== -->
+<script>
+let clients = JSON.parse(localStorage.getItem('myClients') || '[]');
+let currentLang = localStorage.getItem('siteLang') || 'ar';
+
+let translations = {
+ar:{enterPass:"ادخل كلمة السر",enter:"دخول",clientsTab:"عملائي",reportTab:"التقارير",addTab:"إضافة عميل",addClientTitle:"إضافة عميل جديد",addClient:"+ أضف العميل",myClients:"عملائي",reportTitle:"التقارير",totalMoney:"إجمالي الفلوس",paidMoney:"اللي اتدفع",remainMoney:"الباقي",clientsCount:"عدد العملاء",goalLabel:"هدفك الشهري $",goalProgress:"نسبة تحقيق الهدف",wrongPass:"كلمة السر غلط",added:"تم إضافة العميل ✅"},
+en:{enterPass:"Enter Password",enter:"Enter",clientsTab:"My Clients",reportTab:"Reports",addTab:"Add Client",addClientTitle:"Add New Client",addClient:"+ Add Client",myClients:"My Clients",reportTitle:"Reports",totalMoney:"Total Money",paidMoney:"Paid",remainMoney:"Remaining",clientsCount:"Clients Count",goalLabel:"Monthly Goal $",goalProgress:"Goal Progress",wrongPass:"Wrong Password",added:"Client Added ✅"}
+};
+
+function checkPass(){
+  let p = document.getElementById('passInput').value;
+  if(p === '699541'){
+    document.getElementById('lock').style.display='none';
+    document.getElementById('app').classList.remove('hidden');
+    applyLang();
+  } else {
+    document.getElementById('passError').innerText = translations[currentLang].wrongPass;
+  }
+}
+function toggleLang(){
+  currentLang = currentLang === 'ar' ? 'en' : 'ar';
+  localStorage.setItem('siteLang', currentLang);
+  document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+  applyLang();
+}
+function applyLang(){
+  document.querySelectorAll('[data-t]').forEach(el=>{
+    let k = el.getAttribute('data-t');
+    if(translations[currentLang][k]) el.innerText = translations[currentLang][k];
+  });
+  renderClients();
+}
+function showTab(name){
+  ['clients','report','add'].forEach(id=>{
+    document.getElementById(id).classList.add('hidden');
+  });
+  document.getElementById(name).classList.remove('hidden');
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+  if(name==='clients') document.getElementById('tabClients').classList.add('active');
+  if(name==='report') document.getElementById('tabReport').classList.add('active');
+  if(name==='add') document.getElementById('tabAdd').classList.add('active');
+  if(name==='report') updateReport();
+}
+// ===== الجزء 4 : العملاء والتقارير والنسخة الاحتياطية =====
+function addClient(){
+  let name = document.getElementById('cName').value.trim();
+  let total = Number(document.getElementById('cTotal').value || 0);
+  let paid = Number(document.getElementById('cPaid').value || 0);
+  let phone = document.getElementById('cPhone').value.trim();
+  if(!name){ alert('اكتب اسم العميل'); return; }
+  clients.push({name,total,paid,phone});
+  localStorage.setItem('myClients', JSON.stringify(clients));
+  document.getElementById('cName').value='';
+  document.getElementById('cTotal').value='';
+  document.getElementById('cPaid').value='';
+  document.getElementById('cPhone').value='';
+  document.getElementById('addMsg').innerText = translations[currentLang].added;
+  renderClients(); updateReport(); showTab('clients');
+}
+function renderClients(){
+  let q = (document.getElementById('searchInput')?.value || '').toLowerCase();
+  let list = document.getElementById('clientsList');
+  list.innerHTML='';
+  clients.filter(c=>c.name.toLowerCase().includes(q)).forEach((c,i)=>{
+    let remain = c.total - c.paid;
+    let div = document.createElement('div');
+    div.className='client';
+    div.innerHTML = `<div class="top"><b>${c.name}</b><span>${c.total}$</span></div>
+    <p>مدفوع: ${c.paid}$ | باقي: ${remain}$</p>
+    <p>${c.phone||''}</p>
+    <button class="small" onclick="payMore(${i})">+ دفع</button>
+    <button class="small" style="background:#22c55e" onclick="sendWhats(${i})">واتساب</button>
+    <button class="del" onclick="delClient(${i})">حذف</button>`;
+    list.appendChild(div);
+  });
+}
+function payMore(i){
+  let v = prompt('دفع كام؟');
+  if(!v) return;
+  clients[i].paid += Number(v);
+  localStorage.setItem('myClients', JSON.stringify(clients));
+  renderClients(); updateReport();
+}
+function delClient(i){
+  if(confirm('متأكد تحذف العميل ده؟')){ clients.splice(i,1); localStorage.setItem('myClients', JSON.stringify(clients)); renderClients(); updateReport(); }
+}
+function sendWhats(i){
+  let c = clients[i];
+  let msg = `أهلا ${c.name}، باقي عليك ${c.total - c.paid}$ من أصل ${c.total}$`;
+  window.open('https://wa.me/'+c.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg),'_blank');
+}
+function saveGoal(){ localStorage.setItem('monthlyGoal', document.getElementById('goalInput').value); updateReport(); }
+function updateReport(){
+  let total = clients.reduce((s,c)=>s+c.total,0);
+  let paid = clients.reduce((s,c)=>s+c.paid,0);
+  document.getElementById('statTotal').innerText = total + '$';
+  document.getElementById('statPaid').innerText = paid + '$';
+  document.getElementById('statRemain').innerText = (total-paid) + '$';
+  document.getElementById('statCount').innerText = clients.length;
+  let goal = Number(localStorage.getItem('monthlyGoal')||0);
+  if(goal>0) document.getElementById('goalPercent').innerText = Math.round((paid/goal)*100) + '%';
+}
+
+// النسخة الاحتياطية
+function exportBackup(){
+  let data={clients:clients,goal:localStorage.getItem('monthlyGoal'),lang:localStorage.getItem('siteLang')};
+  let blob=new Blob([JSON.stringify(data)],{type:'text/plain'});
+  let a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='abdelrahman-backup-'+new Date().toISOString().slice(0,10)+'.txt';
+  a.click();
+  alert('اتحفظت ✅ ابعتها لنفسك على واتساب');
+}
+function importBackup(e){
+  let file=e.target.files[0];
+  let reader=new FileReader();
+  reader.onload=function(){
+    try{
+      let data=JSON.parse(reader.result);
+      clients=data.clients||[];
+      localStorage.setItem('myClients',JSON.stringify(clients));
+      if(data.goal) localStorage.setItem('monthlyGoal',data.goal);
+      renderClients(); updateReport();
+      alert('رجعت ✅ كل عملاءك رجعوا');
+    }catch(err){alert('الملف ده مش صح');}
+  };
+  reader.readAsText(file);
+}
+
+let savedGoal=localStorage.getItem('monthlyGoal'); if(savedGoal) document.getElementById('goalInput').value=savedGoal;
+if(currentLang==='en') document.documentElement.dir='ltr';
+applyLang(); updateReport();
+</script>
+</body>
+</html>
